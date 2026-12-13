@@ -2,75 +2,111 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
-local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
-
-local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xHeptc/Kavo-UI-Library/main/source.lua"))()
-local Window = Library.CreateLib("stupid idiot cafe", "DarkTheme")
-
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/deividcomsono/Obsidian/main/Library.lua"))()
+
+local Window = Library:CreateWindow({
+    Title = "stupid idiot cafe",
+    Footer = "obsidian",
+    Size = UDim2.fromOffset(560, 460),
+    Resizable = true,
+    NotifySide = "Right",
+    ShowCustomCursor = false,
+})
+
+local Tabs = {
+    Teleports = Window:AddTab("Teleports", "map-pin"),
+    Tools = Window:AddTab("Tools", "wrench"),
+    Player = Window:AddTab("Player", "user"),
+    Game = Window:AddTab("Game", "gamepad-2"),
+}
+
 local function tweenTP(target)
-    local lp = LocalPlayer
-    if not (lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")) then return end
-    local tween = TweenService:Create(
-        lp.Character.HumanoidRootPart,
+    local char = LocalPlayer.Character
+    if not (char and char:FindFirstChild("HumanoidRootPart")) then return end
+    TweenService:Create(
+        char.HumanoidRootPart,
         TweenInfo.new(1, Enum.EasingStyle.Linear),
         {CFrame = CFrame.new(target)}
-    )
-    tween:Play()
+    ):Play()
 end
 
-local TP_TAB = Window:NewTab("Teleports")
+local teleGroup = Tabs.Teleports:AddLeftGroupbox("Teleports")
+teleGroup:AddButton({
+    Title = "Death Ray",
+    Description = "Teleport to death ray",
+    Callback = function()
+        task.wait(isMobile and 1 or 2)
+        tweenTP(Vector3.new(246, -104, -47))
+    end,
+})
+teleGroup:AddButton({
+    Title = "Spawn",
+    Description = "Teleport to spawn",
+    Callback = function()
+        task.wait(isMobile and 1 or 2)
+        tweenTP(Vector3.new(-29, 3, -19))
+    end,
+})
+teleGroup:AddButton({
+    Title = "Stairs",
+    Description = "Teleport to stairs",
+    Callback = function()
+        task.wait(isMobile and 1 or 2)
+        tweenTP(Vector3.new(-369, -62, -138))
+    end,
+})
+teleGroup:AddButton({
+    Title = "Manager Office",
+    Description = "Teleport to manager office",
+    Callback = function()
+        task.wait(isMobile and 1.5 or 2.5)
+        tweenTP(Vector3.new(-308, -62, 9))
+    end,
+})
+teleGroup:AddButton({
+    Title = "Weapon Store",
+    Description = "Teleport to weapon store",
+    Callback = function()
+        task.wait(isMobile and 1 or 2)
+        tweenTP(Vector3.new(328, -8, -2))
+    end,
+})
 
-TP_TAB:NewSection("Death Ray"):NewButton("Run", "Teleport to death ray", function()
-    task.wait(isMobile and 1 or 2)
-    tweenTP(Vector3.new(246, -104, -47))
-end)
-
-TP_TAB:NewSection("Spawn"):NewButton("Run", "Teleport to spawn", function()
-    task.wait(isMobile and 1 or 2)
-    tweenTP(Vector3.new(-29, 3, -19))
-end)
-
-TP_TAB:NewSection("Stairs"):NewButton("Run", "Teleport to stairs", function()
-    task.wait(isMobile and 1 or 2)
-    tweenTP(Vector3.new(-369, -62, -138))
-end)
-
-TP_TAB:NewSection("Manager Office"):NewButton("Run", "Teleport to manager office", function()
-    task.wait(isMobile and 1.5 or 2.5)
-    tweenTP(Vector3.new(-308, -62, 9))
-end)
-
-TP_TAB:NewSection("Weapon Store"):NewButton("Run", "Teleport to weapon store", function()
-    task.wait(isMobile and 1 or 2)
-    tweenTP(Vector3.new(328, -8, -2))
-end)
-
-local TOOLS_TAB = Window:NewTab("Tools")
-
-TOOLS_TAB:NewSection("Pick Up All Tools"):NewButton("Run", "Pick up all dropped tools", function()
-    local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    local hrp = char.HumanoidRootPart
-    for _, v in ipairs(Workspace:GetChildren()) do
-        if v:IsA("Tool") and v:FindFirstChild("Handle") then
-            pcall(function()
-                firetouchinterest(v.Handle, hrp, 0)
-                firetouchinterest(v.Handle, hrp, 1)
-            end)
+local toolsGroup = Tabs.Tools:AddLeftGroupbox("Tools")
+toolsGroup:AddButton({
+    Title = "Pick Up All Tools",
+    Description = "Pick up all dropped tools",
+    Callback = function()
+        local char = LocalPlayer.Character
+        if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+        local hrp = char.HumanoidRootPart
+        for _, v in ipairs(Workspace:GetChildren()) do
+            if v:IsA("Tool") and v:FindFirstChild("Handle") then
+                pcall(function()
+                    firetouchinterest(v.Handle, hrp, 0)
+                    firetouchinterest(v.Handle, hrp, 1)
+                end)
+            end
         end
-    end
-end)
+    end,
+})
 
-local filesConnection = nil
-TOOLS_TAB:NewSection("Auto Pick Up Files"):NewToggle("Auto Files", "Toggle auto pick up classified files", function(state)
+local filesToggle = toolsGroup:AddToggle("AutoFilesToggle", {
+    Title = "Auto Pick Up Files",
+    Description = "Toggle auto pick up classified files",
+    Default = false,
+})
+
+local filesTask = nil
+filesToggle:OnChanged(function(state)
     if state then
-        if filesConnection then filesConnection:Disconnect() end
-        filesConnection = task.spawn(function()
-            while task.wait() do
+        if filesTask then task.cancel(filesTask) end
+        filesTask = task.spawn(function()
+            while true do
                 local char = LocalPlayer.Character
                 if char and char:FindFirstChild("HumanoidRootPart") then
                     local hrp = char.HumanoidRootPart
@@ -83,123 +119,62 @@ TOOLS_TAB:NewSection("Auto Pick Up Files"):NewToggle("Auto Files", "Toggle auto 
                         end
                     end
                 end
+                task.wait()
             end
         end)
     else
-        if filesConnection then
-            pcall(function() task.cancel(filesConnection) end)
-            filesConnection = nil
+        if filesTask then
+            pcall(function() task.cancel(filesTask) end)
+            filesTask = nil
         end
     end
 end)
 
-local PLAYER_TAB = Window:NewTab("Player")
-
-PLAYER_TAB:NewSection("Walkspeed Normal"):NewButton("Run", "Set walkspeed to 18", function()
-    local char = LocalPlayer.Character
-    if char and char:FindFirstChildOfClass("Humanoid") then
-        char:FindFirstChildOfClass("Humanoid").WalkSpeed = 18
-    end
-end)
-
-PLAYER_TAB:NewSection("Walkspeed Fast"):NewButton("Run", "Set walkspeed to 25", function()
-    local char = LocalPlayer.Character
-    if char and char:FindFirstChildOfClass("Humanoid") then
-        char:FindFirstChildOfClass("Humanoid").WalkSpeed = 25
-    end
-end)
-
-local GAME_TAB = Window:NewTab("Game")
-
-GAME_TAB:NewSection("Unlock All Doors"):NewButton("Run", "Unlock all doors", function()
-    for _, v in ipairs(Workspace:GetChildren()) do
-        if v.Name == "normaldoor" then
-            local lockpick = v:FindFirstChild("lockpick")
-            if lockpick and lockpick:IsA("RemoteEvent") then
-                pcall(function() lockpick:FireServer() end)
-            end
+local playerGroup = Tabs.Player:AddLeftGroupbox("Walkspeed")
+playerGroup:AddButton({
+    Title = "Normal",
+    Description = "Set walkspeed to 18",
+    Callback = function()
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChildOfClass("Humanoid") then
+            char:FindFirstChildOfClass("Humanoid").WalkSpeed = 18
         end
-    end
-end)
-
-task.spawn(function()
-    task.wait(1)
-    local gui
-    for _, v in ipairs(CoreGui:GetDescendants()) do
-        if v:IsA("ScreenGui") and (v.Name:lower():find("kavo") or v.Name:lower():find("library")) then
-            gui = v
-            break
+    end,
+})
+playerGroup:AddButton({
+    Title = "Fast",
+    Description = "Set walkspeed to 25",
+    Callback = function()
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChildOfClass("Humanoid") then
+            char:FindFirstChildOfClass("Humanoid").WalkSpeed = 25
         end
-    end
-    if not gui then
-        local pg = LocalPlayer:FindFirstChild("PlayerGui")
-        if pg then
-            for _, v in ipairs(pg:GetDescendants()) do
-                if v:IsA("ScreenGui") and (v.Name:lower():find("kavo") or v.Name:lower():find("library")) then
-                    gui = v
-                    break
+    end,
+})
+
+local gameGroup = Tabs.Game:AddLeftGroupbox("Doors")
+gameGroup:AddButton({
+    Title = "Unlock All Doors",
+    Description = "Unlock every normaldoor in the map",
+    Callback = function()
+        for _, v in ipairs(Workspace:GetChildren()) do
+            if v.Name == "normaldoor" then
+                local lockpick = v:FindFirstChild("lockpick")
+                if lockpick and lockpick:IsA("RemoteEvent") then
+                    pcall(function() lockpick:FireServer() end)
                 end
             end
         end
-    end
-    if not gui then return end
+    end,
+})
 
-    local main
-    local bestSize = 0
-    for _, v in ipairs(gui:GetDescendants()) do
-        if v:IsA("Frame") and v.Size.X.Scale == 0 and v.Size.X.Offset > bestSize then
-            bestSize = v.Size.X.Offset
-            main = v
-        end
-    end
-    if not main then
-        for _, v in ipairs(gui:GetDescendants()) do
-            if v:IsA("Frame") and (v.Name:lower():find("main") or v.Name:lower():find("holder")) then
-                main = v
-                break
-            end
-        end
-    end
-    if not main then return end
-
-    main.Active = true
-
-    local dragging, dragStart, startPos = false, nil, nil
-
-    local function isTouch(input)
-        return input.UserInputType == Enum.UserInputType.Touch
-            or input.UserInputType == Enum.UserInputType.MouseButton1
-    end
-
-    main.InputBegan:Connect(function(input)
-        if isTouch(input) then
-            dragging = true
-            dragStart = input.Position
-            startPos = main.Position
-        end
-    end)
-
-    main.InputChanged:Connect(function(input)
-        if not dragging then return end
-        if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseMovement then
-            local delta = input.Position - dragStart
-            main.Position = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + delta.X,
-                startPos.Y.Scale, startPos.Y.Offset + delta.Y
-            )
-        end
-    end)
-
-    main.InputEnded:Connect(function(input)
-        if isTouch(input) then
-            dragging = false
-        end
-    end)
-
-    UserInputService.InputEnded:Connect(function(input)
-        if isTouch(input) then
-            dragging = false
-        end
-    end)
+local keybind = Window:AddKeybind(Enum.KeyCode.RightShift, "Toggle UI")
+keybind:OnChanged(function()
+    Window:Toggle()
 end)
+
+Library:Notify({
+    Title = "Loaded",
+    Content = "stupid idiot cafe loaded",
+    Duration = 3,
+})
